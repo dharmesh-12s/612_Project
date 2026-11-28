@@ -1,0 +1,43 @@
+{
+  "name": "st1_plain",
+  "seed": 2,
+  "params": 1430576,
+  "best_epoch": 40,
+  "epochs_run": 40,
+  "best_val_MAE_check": 0.5817023519806446,
+  "train_hours": 2.249,
+  "device": "cuda",
+  "config": {
+    "name": "st1_plain",
+    "model": {
+      "type": "st_transformer",
+      "d_model": 128,
+      "n_heads": 8,
+      "n_layers": 3,
+      "d_ff": 256,
+      "dropout": 0.1,
+      "revin": false,
+      "patch_len": 0,
+      "time_emb": false,
+      "station_emb": false,
+      "spatial": false,
+      "pre_ln": false,
+      "grad_checkpoint": true
+    },
+    "train": {
+      "batch_size": 1,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "epochs": 40,
+      "steps_per_epoch": 300,
+      "patience": 6,
+      "warmup_frac": 0.05,
+      "val_stride": 24,
+      "eval_stride": 1,
+      "eval_batch": 1,
+      "quantiles": [
+        0.5
+      ]
+    }
+  }
+}

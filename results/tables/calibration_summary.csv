@@ -1,0 +1,6 @@
+,coverage_raw,coverage_raw,coverage_int,coverage_int,coverage_cqr,coverage_cqr,width_raw,width_raw,width_int,width_int,width_cqr,width_cqr
+,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std
+group,,,,,,,,,,,,
+all,0.7143,0.0224,0.9756,0.0003,0.7847,0.0021,1.875,0.0107,3.1516,0.0172,1.8473,0.0115
+busy,0.7836,0.0065,0.964,0.0006,0.787,0.0018,3.1655,0.023,4.3227,0.0135,3.1117,0.0243
+quiet,0.6454,0.0456,0.9871,0.0004,0.7824,0.0025,0.5928,0.0114,1.9881,0.0423,0.591,0.0118

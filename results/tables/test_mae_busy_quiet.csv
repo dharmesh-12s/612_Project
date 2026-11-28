@@ -1,0 +1,12 @@
+,All stations,Busy stations,Quiet stations
+Seasonal naive (previous day),0.7881,1.3011,0.2785
+Seasonal naive (previous week),0.7685,1.2652,0.2752
+DLinear,0.6426,1.0469,0.241
+LSTM,0.6204,1.0458,0.1979
+PatchTST,0.5812,0.9698,0.1951
+iTransformer,0.5807,0.9648,0.1991
+"Ours 1: plain encoder, hourly tokens",0.5973,1.0,0.1972
+"Ours 2: + RevIN, patching, Pre-LN",0.5801,0.9659,0.197
+Ours 3: + time & station embeddings,0.5821,0.966,0.2009
+Ours 4: + spatial attention,0.5794,0.9619,0.1994
+Ours 5: + quantile head (full model),0.5797,0.962,0.2

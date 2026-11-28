@@ -1,0 +1,46 @@
+{
+  "name": "st5_quantile",
+  "seed": 0,
+  "params": 1185964,
+  "best_epoch": 24,
+  "epochs_run": 30,
+  "best_val_MAE_check": 0.5713538567971207,
+  "train_hours": 2.349,
+  "device": "cuda",
+  "config": {
+    "name": "st5_quantile",
+    "model": {
+      "type": "st_transformer",
+      "d_model": 128,
+      "n_heads": 8,
+      "n_layers": 3,
+      "d_ff": 256,
+      "dropout": 0.1,
+      "revin": true,
+      "patch_len": 12,
+      "time_emb": true,
+      "station_emb": true,
+      "spatial": true,
+      "k_neighbors": 16,
+      "pre_ln": true,
+      "grad_checkpoint": true
+    },
+    "train": {
+      "batch_size": 8,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "epochs": 40,
+      "steps_per_epoch": 300,
+      "patience": 6,
+      "warmup_frac": 0.05,
+      "val_stride": 24,
+      "eval_stride": 1,
+      "eval_batch": 8,
+      "quantiles": [
+        0.1,
+        0.5,
+        0.9
+      ]
+    }
+  }
+}

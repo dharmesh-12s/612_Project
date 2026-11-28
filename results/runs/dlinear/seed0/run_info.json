@@ -1,0 +1,32 @@
+{
+  "name": "dlinear",
+  "seed": 0,
+  "params": 8112,
+  "best_epoch": 3,
+  "epochs_run": 9,
+  "best_val_MAE_check": 0.6273983756421093,
+  "train_hours": 0.004,
+  "device": "cuda",
+  "config": {
+    "name": "dlinear",
+    "model": {
+      "type": "dlinear",
+      "kernel": 25
+    },
+    "train": {
+      "batch_size": 8,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "epochs": 40,
+      "steps_per_epoch": 300,
+      "patience": 6,
+      "warmup_frac": 0.05,
+      "val_stride": 24,
+      "eval_stride": 1,
+      "eval_batch": 8,
+      "quantiles": [
+        0.5
+      ]
+    }
+  }
+}

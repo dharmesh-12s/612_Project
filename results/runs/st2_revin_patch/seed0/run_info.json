@@ -1,0 +1,42 @@
+{
+  "name": "st2_revin_patch",
+  "seed": 0,
+  "params": 493108,
+  "best_epoch": 39,
+  "epochs_run": 40,
+  "best_val_MAE_check": 0.5732510593651716,
+  "train_hours": 0.355,
+  "device": "cuda",
+  "config": {
+    "name": "st2_revin_patch",
+    "model": {
+      "type": "st_transformer",
+      "d_model": 128,
+      "n_heads": 8,
+      "n_layers": 3,
+      "d_ff": 256,
+      "dropout": 0.1,
+      "revin": true,
+      "patch_len": 12,
+      "time_emb": false,
+      "station_emb": false,
+      "spatial": false,
+      "pre_ln": true
+    },
+    "train": {
+      "batch_size": 8,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "epochs": 40,
+      "steps_per_epoch": 300,
+      "patience": 6,
+      "warmup_frac": 0.05,
+      "val_stride": 24,
+      "eval_stride": 1,
+      "eval_batch": 8,
+      "quantiles": [
+        0.5
+      ]
+    }
+  }
+}

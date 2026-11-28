@@ -1,0 +1,38 @@
+{
+  "name": "patchtst",
+  "seed": 2,
+  "params": 466840,
+  "best_epoch": 38,
+  "epochs_run": 40,
+  "best_val_MAE_check": 0.5739715800262157,
+  "train_hours": 0.94,
+  "device": "cuda",
+  "config": {
+    "name": "patchtst",
+    "model": {
+      "type": "patchtst",
+      "patch_len": 16,
+      "stride": 8,
+      "d_model": 128,
+      "n_heads": 8,
+      "n_layers": 3,
+      "d_ff": 256,
+      "dropout": 0.2
+    },
+    "train": {
+      "batch_size": 4,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "epochs": 40,
+      "steps_per_epoch": 300,
+      "patience": 6,
+      "warmup_frac": 0.05,
+      "val_stride": 24,
+      "eval_stride": 1,
+      "eval_batch": 8,
+      "quantiles": [
+        0.5
+      ]
+    }
+  }
+}

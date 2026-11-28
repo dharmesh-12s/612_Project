@@ -1,0 +1,6 @@
+Step,Val MAE,Test MAE,Change vs previous step (test),Relative change
+"Ours 1: plain encoder, hourly tokens",0.587 ± 0.010,0.597 ± 0.010,-,-
+"Ours 2: + RevIN, patching, Pre-LN",0.571 ± 0.000,0.580 ± 0.000,-0.0171,-2.87%
+Ours 3: + time & station embeddings,0.571 ± 0.000,0.582 ± 0.000,+0.0020,+0.35%
+Ours 4: + spatial attention,0.569 ± 0.000,0.579 ± 0.000,-0.0028,-0.48%
+Ours 5: + quantile head (full model),0.569 ± 0.002,0.580 ± 0.002,+0.0004,+0.06%
