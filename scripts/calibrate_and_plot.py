@@ -10,7 +10,7 @@ Usage (from the repo root; runs on CPU in ~15 min per seed, much faster on a GPU
    validation windows compute E = max(q10 - y, y - q90); widen each station's 2025 interval by
    the 80% quantile of its E. Only validation data is used to calibrate, so the test is untouched.
 
-Writes  results/tables/calibration.csv
+Writes  results/tables/calibration.csv, results/tables/cqr_qhat_seed<k>.npy
         results/figures/predictions_<station>.png, results/figures/calibration_coverage.png
 """
 import argparse
@@ -79,6 +79,7 @@ def main():
             for n in range(N):
                 scores[n].append(e[:, n][ok[:, n]])
         qhat = np.array([np.quantile(np.concatenate(s), 0.8) if sum(map(len, s)) else 0.0 for s in scores])
+        np.save(TAB / f"cqr_qhat_seed{seed}.npy", qhat)            # per-station widening, used by the demo app
 
         # --- evaluate on 2025
         acc = {g: {k: 0.0 for k in ("n", "raw", "int", "cqr", "w_raw", "w_int", "w_cqr")} for g in groups}

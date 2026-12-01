@@ -10,7 +10,7 @@ env/
 .ipynb_checkpoints/
 
 # Training outputs
-checkpoints/
+/checkpoints/
 *.pt
 *.pth
 logs/
@@ -23,3 +23,6 @@ wandb/
 Thumbs.db
 
 
+
+# keep the small demo checkpoints in git
+!app/checkpoints/*.pt
