@@ -42,6 +42,13 @@ streamlit run app/demo.py            # interactive demo in the browser
 
 `verify` ends with `VERIFY: ALL CHECKS PASSED` when every number matches the report.
 
+> **Known issue (December 2026): weather re-download.** Open-Meteo now returns the 2021–2025 weather
+> shifted one hour earlier than when we trained (the value labelled 01:00 in October 2026 is now labelled
+> 00:00, for 43,801 of 43,824 hours). The trip data (`demand.npy`) and the shipped checkpoints are
+> byte-for-byte identical, so a fresh `verify` reproduces every MAE (full model seed 0: 0.5814 vs 0.5811
+> reported), but the full model's 10–90% coverage check shows 69.6% instead of 71.1% and is marked FAIL.
+> Only the downloaded weather changed; see section 2.
+
 ---
 
 ## 1. Environment
@@ -74,6 +81,12 @@ python scripts/eda.py                # -> results/eda/ (figures + dataset_stats.
 
 Expected output of `build_dataset.py`: 43,824 hours, 629 stations kept of 868, 19,543,056 departures.
 `data/` is git-ignored; the raw CSVs can be deleted after the build.
+
+**Weather alignment.** The models were trained on weather downloaded from Open-Meteo in October 2026.
+A re-download in December 2026 returned the same values shifted one hour earlier. Because the model was
+trained on the original alignment, results from freshly downloaded weather differ slightly from the report:
+test MAE is essentially unchanged, while interval coverage drops by about 1.5 points. To reproduce the
+reported numbers exactly, use the October weather file (available from the authors on request).
 
 ## 3. Reproducibility pipeline: `reproduce.py`
 
@@ -143,6 +156,8 @@ Opens in the browser. Pick any hour in 2024–2025 (never seen in training). Tab
 - **System map**: stations predicted to run empty or fill up over the next hours, and how many of those
   alerts came true.
 - **Station forecast**: 24-hour forecast with the calibrated 10–90% band against what actually happened.
+- **Dock details**: one station's statistics, typical weekday/weekend profile, monthly trips, and the 15
+  nearest stations its spatial attention uses.
 - **Compare models**: our model vs PatchTST vs the seasonal baseline on the same station and hour.
 - **How it works**: architecture and ablation table.
 - Sidebar toggle: treat the next 24 hours as a holiday (what-if).
