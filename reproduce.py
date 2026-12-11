@@ -1,7 +1,7 @@
 """One-command reproducibility pipeline.
 
-    python reproduce.py verify           # ~20 min on a laptop CPU: re-check the reported numbers
-    python reproduce.py all              # everything from raw data (needs a GPU for training, ~25 GPU-hours)
+    python reproduce.py verify           # ~10 min on a laptop CPU: re-check the reported numbers
+    python reproduce.py all              # everything from raw data (needs a GPU for training, ~31 GPU-hours)
     python reproduce.py <stage> [...]    # run individual stages in order
 
 Stages

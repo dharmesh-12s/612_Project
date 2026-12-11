@@ -24,12 +24,22 @@ ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 from src.data.dataset import IN_LEN, OUT_LEN, BikeDataset  # noqa: E402
+from src.evaluate import station_groups  # noqa: E402
 from src.train import Windows, build_model  # noqa: E402
 
 st.set_page_config(page_title="Bikeshare demand forecast", layout="wide")
+
+
+def stretch(fn, *args, **kwargs):
+    """Full-width element on any Streamlit version (old: use_container_width, new: width='stretch')."""
+    try:
+        return fn(*args, width="stretch", **kwargs)
+    except TypeError:
+        return fn(*args, use_container_width=True, **kwargs)
 CKPT = ROOT / "app" / "checkpoints"
 MODEL_FILES = {"Ours (spatiotemporal transformer)": ("configs/st5_quantile.yaml", "st5_quantile"),
                "PatchTST": ("configs/patchtst.yaml", "patchtst")}
+ACTUAL = "#F28E2B"   # actual values: orange reads on both light and dark backgrounds
 COLORS = {"Draining (may run empty)": "#D1495B", "Filling (may run full)": "#2F6DB5", "Balanced": "#B8C0C8"}
 
 
@@ -99,8 +109,8 @@ pred, actual, mask, past = forecast(origin, OURS, holiday)
 _, qhat = load_models()
 names = stations["name"].tolist()
 
-tab_map, tab_station, tab_compare, tab_about = st.tabs(
-    ["System map", "Station forecast", "Compare models", "How it works"])
+tab_map, tab_station, tab_dock, tab_compare, tab_about = st.tabs(
+    ["System map", "Station forecast", "Dock details", "Compare models", "How it works"])
 
 # ----------------------------------------------------------------------------- tab 1: map
 with tab_map:
@@ -142,11 +152,12 @@ with tab_map:
                "Draining stations are where rebalancing trucks should bring bikes.")
 
     a, b = st.columns(2)
-    cols = ["name", "predicted_net", "actual_net", "predicted_departures", "predicted_arrivals"]
+    cols = {"name": "Station", "predicted_net": "Predicted net", "actual_net": "Actual net",
+            "predicted_departures": "Bikes out", "predicted_arrivals": "Bikes in"}
     a.markdown("**Most likely to run empty**")
-    a.dataframe(df.nsmallest(10, "predicted_net")[cols], hide_index=True, width="stretch")
+    stretch(a.dataframe, df.nsmallest(10, "predicted_net")[list(cols)].rename(columns=cols), hide_index=True)
     b.markdown("**Most likely to fill up**")
-    b.dataframe(df.nlargest(10, "predicted_net")[cols], hide_index=True, width="stretch")
+    stretch(b.dataframe, df.nlargest(10, "predicted_net")[list(cols)].rename(columns=cols), hide_index=True)
 
 
 # ----------------------------------------------------------------------------- tab 2: station
@@ -170,7 +181,7 @@ def station_chart(f):
         y=alt.Y("low:Q", title="Bikes per hour"), y2="high:Q")
     line = base.transform_filter("datum.part == 'forecast'").mark_line(color="#2F6DB5", strokeWidth=2.5).encode(
         y="median:Q")
-    act = base.mark_line(color="black", strokeWidth=1, point=alt.OverlayMarkDef(size=12)).encode(
+    act = base.mark_line(color=ACTUAL, strokeWidth=1.5, point=alt.OverlayMarkDef(size=14, color=ACTUAL)).encode(
         y="actual:Q", tooltip=["time:T", "actual:Q", "median:Q", "low:Q", "high:Q"])
     now = alt.Chart(pd.DataFrame({"t": [times[origin]]})).mark_rule(strokeDash=[4, 4], color="grey").encode(x="t:T")
     return (band + line + act + now).properties(height=220, width=820).facet(
@@ -189,8 +200,119 @@ with tab_station:
     m2.metric("Hours inside the 10-90% band", f"{inside:.0%}")
     m3.metric("Predicted net flow, next 24 h",
               f"{(fut[fut.series == 'Arrivals']['median'].sum() - fut[fut.series == 'Departures']['median'].sum()):+.1f} bikes")
-    st.caption("Black: what actually happened (last 48 h, then the next 24 h). Blue: median forecast and 10-90% band. "
+    st.caption("Orange: what actually happened (last 48 h, then the next 24 h). Blue: median forecast and 10-90% band. "
                "Dashed line: the moment the forecast is issued.")
+
+# ----------------------------------------------------------------------------- tab: dock details
+@st.cache_data(show_spinner=False)
+def dock_history(n):
+    """Hourly profile (2025, weekday vs weekend) and monthly totals 2021-2025 for one station."""
+    t = pd.DatetimeIndex(times)
+    d = ds.demand[n].astype(np.float32)                      # (T, 2)
+    ok = ds.valid[n] > 0
+    h = pd.DataFrame({"time": t, "Departures": d[:, 0], "Arrivals": d[:, 1], "ok": ok})
+    recent = h[(h.time.dt.year == 2025) & h.ok]
+    recent = recent.assign(day=np.where(recent.time.dt.weekday < 5, "Weekday", "Weekend"),
+                           hour=recent.time.dt.hour)
+    prof = (recent.groupby(["day", "hour"])[["Departures", "Arrivals"]].mean().reset_index()
+            .melt(["day", "hour"], var_name="series", value_name="bikes"))
+    monthly = (h.set_index("time")[["Departures", "Arrivals"]].resample("MS").sum().reset_index()
+               .melt("time", var_name="series", value_name="bikes"))
+    return prof, monthly
+
+
+with tab_dock:
+    models_all, _ = load_models()
+    rank = stations["total_departures"].rank(ascending=False, method="min").astype(int)
+    busy = station_groups(ds)["busy"]
+    dflt = int(stations["total_departures"].idxmax())
+    d = st.selectbox("Choose a dock", range(len(names)), index=dflt, key="dock",
+                     format_func=lambda i: f"{names[i]}  (#{stations.station_id[i]})")
+    row = stations.iloc[d]
+
+    st.subheader(row["name"])
+    i1, i2, i3, i4 = st.columns(4)
+    i1.metric("Station ID", str(row["station_id"]))
+    i2.metric("Rank by trips (of 629)", f"#{rank[d]}")
+    i3.metric("Group", "Busy" if busy[d] else "Quiet")
+    i4.metric("Open hours in data", f"{row['active_frac']:.0%}")
+    j1, j2, j3, j4 = st.columns(4)
+    j1.metric("Total departures 2021-25", f"{int(row['total_departures']):,}")
+    j2.metric("Total arrivals 2021-25", f"{int(row['total_arrivals']):,}")
+    j3.metric("First seen", str(row["first_seen"]))
+    j4.metric("Last seen", str(row["last_seen"]))
+    st.caption(f"Location: {row['lat']:.5f}, {row['lng']:.5f}. Avg departures per hour in training "
+               f"(2021-23): {ds.demand_mean[d, 0]:.2f}. Busy = above the median station.")
+
+    # --- forecast summary for the selected time
+    st.markdown(f"**Next 24 h from {times[origin]:%a %b %d %Y, %H:%M}** (our model, median)")
+    medd = pred[d, :, :, pred.shape[-1] // 2]
+    out_, in_ = medd[:, 0].sum(), medd[:, 1].sum()
+    net = in_ - out_
+    peak = int(medd[:, 0].argmax())
+    status_d = "Draining" if net <= -3 else ("Filling" if net >= 3 else "Balanced")
+    f1, f2, f3, f4 = st.columns(4)
+    f1.metric("Bikes out (forecast)", f"{out_:.0f}")
+    f2.metric("Bikes in (forecast)", f"{in_:.0f}")
+    f3.metric("Net flow (forecast)", f"{net:+.1f}  {status_d}")
+    f4.metric("Busiest hour (departures)", f"{times[origin + peak]:%H:00}")
+    st.caption(f"What actually happened: {actual[d, :, 0].sum():.0f} out, {actual[d, :, 1].sum():.0f} in, "
+               f"net {actual[d, :, 1].sum() - actual[d, :, 0].sum():+.0f}. "
+               f"Peak forecast: {medd[peak, 0]:.1f} departures at {times[origin + peak]:%H:00}.")
+    st.caption(f"Conformal widening for this dock: {qhat[d]:+.3f} bikes/h on each side of the 10-90% band "
+               "(learned on 2024; negative means the raw band was already wide enough).")
+
+    # --- typical patterns
+    prof, monthly = dock_history(d)
+    g1, g2 = st.columns(2)
+    pc = (alt.Chart(prof).mark_line(point=True).encode(
+        x=alt.X("hour:O", title="Hour of day"), y=alt.Y("bikes:Q", title="Avg bikes per hour"),
+        color=alt.Color("series:N", scale=alt.Scale(domain=["Departures", "Arrivals"], range=["#2F6DB5", ACTUAL]),
+                        legend=alt.Legend(orient="top", title=None)),
+        strokeDash=alt.StrokeDash("day:N", sort=["Weekday", "Weekend"], legend=None),
+        tooltip=["day", "hour", "series", alt.Tooltip("bikes:Q", format=".2f")])
+        .properties(height=280, title="Typical day in 2025 (solid = weekday, dashed = weekend)"))
+    stretch(g1.altair_chart, pc)
+    mc = (alt.Chart(monthly).mark_line().encode(
+        x=alt.X("time:T", title=None), y=alt.Y("bikes:Q", title="Trips per month"),
+        color=alt.Color("series:N", scale=alt.Scale(domain=["Departures", "Arrivals"], range=["#2F6DB5", ACTUAL]),
+                        legend=alt.Legend(orient="top", title=None)),
+        strokeDash=alt.StrokeDash("series:N", sort=["Departures", "Arrivals"], legend=None),
+        tooltip=[alt.Tooltip("time:T", format="%b %Y"), "series", "bikes:Q"])
+        .properties(height=280, title="Monthly trips 2021-2025"))
+    stretch(g2.altair_chart, mc)
+
+    # --- the neighbours the spatial attention looks at
+    m = models_all[OURS]
+    if hasattr(m, "nb_idx"):
+        nb = m.nb_idx[d].numpy()
+        dist = m.nb_dist[d].numpy()
+        nbt = pd.DataFrame({"Station": [names[i] for i in nb], "Distance (km)": dist.round(2),
+                            "Net 24 h": [round(float(pred[i, :, 1, pred.shape[-1] // 2].sum()
+                                                                     - pred[i, :, 0, pred.shape[-1] // 2].sum()), 1)
+                                                         for i in nb]})
+        nbt = nbt[nb != d]
+        st.markdown(f"**The {len(nbt)} nearest docks** our model's spatial attention uses for this station")
+        st.caption("Net 24 h = forecast arrivals minus departures at each neighbour. Neighbours that drain at "
+                   "the same time often point to a shared commute pattern.")
+        h1, h2 = st.columns([3, 2])
+        mp = stations[["name", "lat", "lng"]].assign(role="Other docks")
+        mp.loc[nb, "role"] = "Neighbour"
+        mp.loc[d, "role"] = "Selected"
+        mp["z"] = mp.role.map({"Other docks": 0, "Neighbour": 1, "Selected": 2})
+        pad = max(dist.max() / 111 * 1.6, 0.004)
+        box = mp[(mp.lat.between(row.lat - pad, row.lat + pad)) & (mp.lng.between(row.lng - pad * 1.3, row.lng + pad * 1.3))]
+        roles = ["Selected", "Neighbour", "Other docks"]
+        nm = (alt.Chart(box).mark_circle(stroke="white", strokeWidth=0.4).encode(
+            longitude="lng:Q", latitude="lat:Q",
+            color=alt.Color("role:N", scale=alt.Scale(domain=roles, range=[ACTUAL, "#2F6DB5", "#9AA5B1"]),
+                            legend=alt.Legend(orient="top", title=None)),
+            size=alt.Size("role:N", scale=alt.Scale(domain=roles, range=[300, 120, 30]), legend=None),
+            order=alt.Order("z:Q"),
+            tooltip=["name", "role"])
+            .project(type="mercator").properties(height=380, width=520))
+        h1.altair_chart(nm)
+        stretch(h2.dataframe, nbt, hide_index=True)
 
 # ----------------------------------------------------------------------------- tab 3: compare
 with tab_compare:
@@ -211,16 +333,16 @@ with tab_compare:
     ch = (alt.Chart(lf).mark_line(point=True).encode(
         x=alt.X("time:T", title=None), y=alt.Y("bikes:Q", title=f"{channel} per hour"),
         color=alt.Color("model:N", scale=alt.Scale(domain=labels + ["Actual"],
-                                                     range=["#2F6DB5", "#E09F3E", "#9AA5B1", "black"]),
+                                                     range=["#2F6DB5", "#A06CD5", "#9AA5B1", ACTUAL]),
                         legend=alt.Legend(orient="top", title=None)))
         .properties(height=360, title=names[n]))
-    st.altair_chart(ch, width="stretch")
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    stretch(st.altair_chart, ch)
+    stretch(st.dataframe, pd.DataFrame(rows), hide_index=True)
     res = ROOT / "results" / "tables" / "main_results.csv"
     if res.exists():
         st.markdown("**Over the whole 2025 test year (3 seeds)**")
-        st.dataframe(pd.read_csv(res)[["Model", "Test MAE (2025)", "Test RMSE", "Skill vs seas. week (test)"]],
-                     hide_index=True, width="stretch")
+        stretch(st.dataframe, pd.read_csv(res)[["Model", "Test MAE (2025)", "Test RMSE", "Skill vs seas. week (test)"]],
+                     hide_index=True)
 
 # ----------------------------------------------------------------------------- tab 4: about
 with tab_about:
@@ -244,4 +366,4 @@ The model never sees future weather or future demand.
     abl = ROOT / "results" / "tables" / "ablation.csv"
     if abl.exists():
         st.markdown("**Ablation ladder (2025 test MAE, 3 seeds)**")
-        st.dataframe(pd.read_csv(abl), hide_index=True, width="stretch")
+        stretch(st.dataframe, pd.read_csv(abl), hide_index=True)
